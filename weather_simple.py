@@ -45,6 +45,7 @@ def main():
         "longitude": LOCATION["longitude"],
         "timezone": LOCATION["timezone"],
         "forecast_days": 7,
+        "wind_speed_unit": "ms",  # default would be km/h
         "current": [
             "temperature_2m",
             "apparent_temperature",
@@ -60,7 +61,8 @@ def main():
             "temperature_2m_max",
             "temperature_2m_min",
             "precipitation_sum",
-            "wind_speed_10m_max"
+            "wind_speed_10m_max",
+            "wind_gusts_10m_max"
         ],
         "hourly": [
             "temperature_2m",

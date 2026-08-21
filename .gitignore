@@ -1,0 +1,4 @@
+.venv/
+.env
+__pycache__/
+weather_forecast.txt

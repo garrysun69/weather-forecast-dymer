@@ -1,126 +1,124 @@
-# 🌤️ Weather Forecast Automation for Dymer
+# 🌤️ Weather Forecast Automation for Dymer (macOS)
 
-Автоматичний скрипт для отримання прогнозу погоди та створення сторінок у Notion.
+Прогноз погоди для Димера (Вишгородський район) з Open-Meteo: вивід у термінал,
+нотифікація в Центр повідомлень macOS, збереження у `weather_forecast.txt` і
+опційно сторінка в Notion.
 
 ## 📋 Вимоги
 
-- Python 3.8+
-- Notion API token
-- Інтеграція з Notion
+- macOS (перевірено на Apple Silicon)
+- Python 3.8+ (`xcode-select --install` або `brew install python@3.12`)
+- Notion API token — тільки якщо потрібні сторінки в Notion
 
-## ⚙️ Налаштування
-
-### 1. Встанови залежності
+## ⚡ Швидка установка (одна команда)
 
 ```bash
+git clone https://github.com/garrysun69/weather-forecast-dymer.git
+cd weather-forecast-dymer
+./setup_macos.sh
+```
+
+Скрипт створює virtualenv, ставить залежності, робить `.env`, виконує тестовий
+запуск і реєструє щоденний запуск о 09:00 через `launchd`.
+
+Опції:
+
+```bash
+./setup_macos.sh --time 07:30    # інший час запуску
+./setup_macos.sh --no-schedule   # тільки venv + залежності
+./setup_macos.sh --uninstall     # прибрати автозапуск
+```
+
+## 🔧 Установка вручну
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-### 2. Створи Notion Integration
-
-1. Перейди на [https://www.notion.so/my-integrations](https://www.notion.so/my-integrations)
-2. Натисни **"+ New integration"**
-3. Дай назву (наприклад, "Weather Bot")
-4. Скопіюй **Internal Integration Token**
-
-### 3. Налаштуй доступ до Notion
-
-1. Відкрий сторінку "Journal" (або іншу, де хочеш бачити прогноз)
-2. Натисни **`...`** → **Connect to** → обери свою інтеграцію
-3. Скопіюй ID сторінки з URL (частина після останнього `/` перед `?`)
-
-### 4. Створи `.env` файл
-
-```bash
 cp .env.example .env
-```
-
-Відредагуй `.env`:
-
-```env
-NOTION_API_KEY=nop_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-NOTION_DATABASE_ID=12b9b449-9a3d-8038-95f9-ffe2f9c3a9fe
-```
-
-### 5. Запусти скрипт
-
-```bash
 python weather_forecast.py
 ```
 
-## 🔄 Автоматизація щоранку
+Простіша версія без Notion і без нотифікацій:
 
-### macOS / Linux (cron)
-
-1. Відкрий cron:
 ```bash
-crontab -e
+python weather_simple.py
 ```
 
-2. Додай рядок (запуск о 9:00 щодня):
-```bash
-0 9 * * * /usr/bin/python3 /path/to/weather_forecast.py >> /path/to/weather.log 2>&1
+## 🔐 Notion (опційно)
+
+1. Створи інтеграцію на [notion.so/my-integrations](https://www.notion.so/my-integrations)
+2. Скопіюй **Internal Integration Token**
+3. На сторінці-батьку: `...` → **Connect to** → обери інтеграцію
+4. Впиши в `.env`:
+
+```env
+NOTION_API_KEY=ntn_XXXXXXXXXXXXXXXXXXXX
+NOTION_PARENT_PAGE_ID=12b9b449-9a3d-8038-95f9-ffe2f9c3a9fe
 ```
 
-### Windows (Task Scheduler)
+Без `NOTION_API_KEY` скрипт працює нормально — просто не створює сторінку.
 
-1. Відкрий **Task Scheduler**
-2. **Create Basic Task**
-3. Назва: "Weather Forecast"
-4. Trigger: **Daily** о 9:00
-5. Action: **Start a program**
-   - Program: `python.exe`
-   - Arguments: `weather_forecast.py`
-   - Start in: `C:\path\to\script`
+## ⏰ Автозапуск (launchd)
+
+`launchd` надійніший за `cron` на macOS: пропущений через сон запуск виконується
+після пробудження.
+
+```bash
+launchctl list | grep weather        # статус (0 у другому стовпці = ОК)
+launchctl start com.garrysun.weather # форс-запуск
+tail -20 ~/Library/Logs/weather-forecast-dymer/weather.log
+cat ~/Library/Logs/weather-forecast-dymer/weather.err
+```
+
+## 🔔 Нотифікації
+
+Надсилаються через `osascript`. Якщо не з'являються — System Settings →
+Notifications → Script Editor (або Terminal) → увімкнути дозвіл.
+Вимкнути: `NOTIFY=off` у `.env`.
 
 ## 📊 Що отримуєш
 
-- ✅ Поточна температура, вітер, опади, хмарність, точка роси
-- ✅ Прогноз на 7 днів
-- ✅ Погодинний прогноз на 24 години
-- ✅ Автоматична сторінка в Notion
+- Поточні умови: температура, відчувається як, вітер + пориви + напрямок,
+  опади, хмарність, точка роси, вологість, тиск
+- Прогноз на 7 днів: мін/макс температура, максимальний вітер і пориви, опади
+- Погодинний прогноз на 12 годин уперед від поточної години
+- Нотифікація macOS зі зведенням
+- `weather_forecast.txt` і сторінка в Notion
 
-## 🔧 Модифікація
+## 🛩️ Одиниці
 
-### Змінити локацію
+Вітер запитується в **м/с** (`wind_speed_unit=ms`). За замовчуванням Open-Meteo
+віддає км/год — саме через це раніше цифри виглядали завищеними.
 
-У `weather_forecast.py` зміни:
+## 🔧 Змінити локацію
+
+У `weather_forecast.py`:
 
 ```python
 LOCATION = {
     "name": "Димер, Вишгородський район",
-    "latitude": 50.65,  # твоя широта
-    "longitude": 30.48,  # твоя довгота
-    "timezone": "Europe/Kyiv"
+    "latitude": 50.65,
+    "longitude": 30.48,
+    "timezone": "Europe/Kyiv",
 }
 ```
 
-### Змінити час запуску
+## 🆘 Troubleshooting
 
-У cron: `0 9 * * *` → `0 8 * * *` (на 8:00)
+| Симптом | Причина / рішення |
+|---|---|
+| `NOTION_API_KEY not set` | `.env` не в папці зі скриптом або порожній ключ |
+| Notion 401 | Невірний токен |
+| Notion 404 | Інтеграція не підключена до сторінки-батька |
+| `429 Too Many Requests` | Ліміт Open-Meteo; скрипт робить 3 спроби з паузами |
+| Автозапуск не працює | `cat ~/Library/Logs/weather-forecast-dymer/weather.err` |
+| Немає нотифікацій | Дозвіл у System Settings → Notifications |
 
 ## 📡 API
 
-- **Open-Meteo**: [https://open-meteo.com/](https://open-meteo.com/)
-- Безкоштовний, не потребує API ключа
-- Дані з ECMWF, GFS та інших моделей
-
-## 🆘 Troubleshooting
-
-### "NOTION_API_KEY not set"
-
-Перевір, що `.env` файл у тій же папці, що й скрипт
-
-### "Error creating Notion page"
-
-- Перевір, що інтеграція має доступ до сторінки
-- Перевір правильність NOTION_API_KEY
-
-### "Error fetching weather data"
-
-- Перевір інтернет-з'єднання
-- Спробуй запустити ще раз
+[Open-Meteo](https://open-meteo.com/) — безкоштовно, без API-ключа, дані ECMWF/GFS.
 
 ## 📝 Ліцензія
 
-Використовуй на власний розсуд. Дані з Open-Meteo API (безкоштовно для некомерційного використання).
+Використовуй на власний розсуд. Дані Open-Meteo — безкоштовно для некомерційного використання.
